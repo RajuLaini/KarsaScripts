@@ -1,0 +1,6 @@
+# Token & kredensial rahasia (JANGAN PERNAH di-commit atau di-push ke GitHub!)
+.token/
+*token*.txt
+*.pat
+.env
+.env.*

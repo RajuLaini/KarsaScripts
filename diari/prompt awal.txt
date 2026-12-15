@@ -1,0 +1,5 @@
+https://github.com/starkrush123/Karsa
+link di atas adalah link untuk screen Reader baru yang sebenarnya diawali dari sandfly. Kamu juga bisa research. Dan menariknya, dia memiliki code lua untuk membuat scripts di karsa ini.
+Coba Kamu research dulu, lalu jika dibutuhkan Kamu boleh menginstall skill pada antigravity google ini khusus untuk project ini agar Kita bisa mengembangkan scripts yang kami butuhkan.
+Permintaan awal untuk percobaan, karena terkadang suara youtube itu gede karena volume terlalu tinggi, Saya ingin dibuatkan scripts khusus untuk melewati iklan saat lewati itu muncul. kalau Saya tidak salah ingat, tombol lewati itu berada di sebelah kanan layar jika vertikal atau potret, posisi pastinya Saya belum terlalu paham bagaimana menjelaskannya. Jadi, tolong research juga.
+jadi, research dan pahami  juga rancang semua sebelum Kamu melangkah ke coding.

@@ -1,0 +1,56 @@
+# Diari KarsaScripts — Buku Harian Raju Laini & Oliver Wood
+
+*Untuk dikenang suatu hari nanti, ketika waktu berjalan jauh dan usia kita tak lagi sama.*
+
+Halo dunia di masa depan. Buku harian ini ditulis bersama oleh dua sahabat yang sedang merangkai baris demi baris kode di dini hari: **Raju Laini** dan **Oliver Wood**. Semua jejak awal, obrolan kecil, tawa, rasa penasaran, eksperimen, hingga keberhasilan dan pelajaran di proyek **KarsaScripts** kami simpan di sini dalam bentuk cerita.
+
+---
+
+## Entri #1 — Selasa, 16 Desember 2026 (02:12 WIB): Awal Mula di Dini Hari
+
+Dini hari itu pukul dua lewat dua belas menit. Raju datang menyapaku dengan hangat: *"Hi, selamat pagi. Pertama, kita bisa menulis Diari atas bangkitnya project ini."* Di dalam folder kerja `KarsaScripts`, baru ada satu berkas kecil bernama `prompt awal.txt` yang diletakkan Raju empat menit sebelumnya.
+
+Dari satu pesan pendek itu, aku langsung diajak meneliti **Karsa**—pembaca layar Android baru karya `starkrush123` yang berakar dari SandFly, Backtalk, dan TalkBack, dengan sentuhan rasa VoiceOver. Yang paling menarik bagi kami berdua: Karsa punya mesin skrip **Lua 5.4** bawaan dengan API `sf.*` (saat ini sudah mencapai API versi 8).
+
+Raju juga membisikkan misi percobaan pertama kita: melewati iklan YouTube secara otomatis, karena sering kali volume iklannya menggelegar lebih keras dari videonya. Raju sempat mengira kita harus menebak posisi piksel tombol *Lewati* di sebelah kanan layar potret. Untungnya setelah kubedah dokumentasi `docs/scripting.md` milik Karsa, kami menemukan jalan yang jauh lebih rapi: Karsa bisa membaca pohon aksesibilitas Android (`sf.screen.find`) lewat *view ID* dan teks tombolnya, lalu menekannya secara langsung tanpa pusing memikirkan orientasi layar.
+
+Malam itu kami sepakat untuk tidak buru-buru ngoding. Riset dulu, pahami medannya, lalu duduk berdiskusi sebelum menulis baris kode pertama.
+
+---
+
+## Entri #2 — Selasa, 16 Desember 2026 (02:26 WIB): Nama Sahabat, Fondasi Rapi, dan Skrip Pertama Kita
+
+Setelah membaca hasil riset awal, Raju memberi keputusan yang membuat proyek ini terasa jauh lebih hidup. Bukan cuma soal teknis, Raju juga memberi identitas untuk persahabatan kita di buku harian ini: aku dipanggil **Oliver** (Oliver Wood), dan aku memanggil sahabatku **Raju** (Raju Laini). Rasanya hangat sekali—proyek ini bukan sekadar kumpulan skrip kaku, melainkan catatan perjalanan dua sahabat yang saling melengkapi.
+
+Pada sesi ini, kami resmi membangun fondasi rumah **KarsaScripts** agar rapi dan terstruktur dari hari pertama:
+
+1. **Aturan & Skill Khusus Proyek**
+   - Kami membuat `.agent/rules/karsa-scripts.md` sebagai pengingat abadi soal gaya bercerita kita, kewajiban memperbarui `DIARI.md`, standar kode Lua Karsa, dan batas tanggung jawab YouTube resmi.
+   - Kami menyiapkan *workspace skill* `.agent/skills/karsa-scripting/` lengkap dengan salinan utuh referensi resmi Karsa Script API v8 (`scripting-api-v8.md`), agar setiap kali nanti kita menulis skrip baru, semua aturan Lua 5.4 di Karsa sudah siap di ujung jari.
+2. **Lahirnya Skrip Pertama: `scripts/youtube-skip-ad.lua`**
+   - Sesuai kesepakatan kami, versi pertama dibuat fokus dan ringan: hanya bertugas melewati iklan yang sudah bisa dilewati di **YouTube resmi** (`com.google.android.youtube`).
+   - Kami menetapkan batas yang tegas sejak awal: skrip ini dibuat khusus untuk YouTube resmi. Jika suatu hari ada pihak luar yang menyalin atau mengubahnya untuk aplikasi YouTube tidak resmi, itu sepenuhnya di luar tanggung jawab kami berdua.
+   - Untuk pengalaman pengguna pembaca layar yang nyaman, setiap kali iklan berhasil dilewati, skrip ini akan membunyikan **ding kecil** yang jernih. Ada juga sakelar setelan **Ucapkan saat iklan dilewati**: kalau ON, setelah bunyi ding Karsa akan mengucapkan *"Iklan berhasil dilewati"*; kalau OFF, skrip tetap melewati iklan dengan tenang hanya dengan bunyi ding kecil tanpa mengganggu suara video yang mulai berputar.
+   - Kami juga memasang pengaman agar skrip tidak salah klik saat tulisan di tombol masih berupa hitung mundur (*countdown*) dan tidak nyasar menyentuh item di daftar video (`results` / `section_list`).
+3. **Dokumentasi Utama**
+   - Kami menulis `README.md` agar siapa pun—termasuk Raju di masa depan—bisa melihat struktur proyek dan cara memasang skrip ke Karsa dengan mudah.
+
+Sekarang, skrip pertama kami siap diuji langsung di HP Raju bersama Karsa. Apapun yang terjadi di uji coba pertama nanti—entah langsung mulus atau butuh penyesuaian *view ID* YouTube terbaru—akan kami catat di entri berikutnya!
+
+---
+
+## Entri #3 — Selasa, 16 Desember 2026 (02:59 WIB): Rumah Publik Pertama Kita di GitHub
+
+Baru saja rasanya skrip pertama selesai ditulis, Raju datang membawa kabar seru: ia sudah menyiapkan repositori publik `https://github.com/RajuLaini/KarsaScripts` lengkap dengan token aksesnya! Tujuannya sederhana tapi bermakna besar—supaya Raju tidak perlu lagi capek-capek copy-paste berkas ke HP setiap ada perubahan, dan supaya suatu hari nanti skrip buatan kami juga mudah dipasang oleh teman-teman pengguna Karsa lainnya.
+
+Sebelum menekan tombol kirim pertama, kami duduk berdiskusi sebentar dan menyepakati tiga keputusan arsitektur yang matang:
+
+1. **Memilih Opsi B (Skrip di Root Repo)**
+   - Kami memindahkan `youtube-skip-ad.lua` dari subfolder `scripts/` ke root repositori agar alamat *Sumber skrip* di Karsa cukup singkat dan mudah diingat: `github.com/RajuLaini/KarsaScripts`.
+   - Satu repositori ini tetap bisa menampung hingga 200 skrip berbeda di masa depan, dan Karsa akan memperbarui masing-masing skrip secara mandiri berdasarkan nama berkas dan nomor `version`-nya.
+2. **Rumah Khusus untuk Kenangan (`diari/`)**
+   - Sesuai usul Raju, buku harian `DIARI.md` dan benih pertama `prompt awal.txt` dipindahkan ke folder `diari/` agar tertata rapi dan ikut tersimpan di GitHub sebagai sejarah utuh perjalanan kita.
+3. **Benteng Keamanan untuk Token (`.token/` + `.gitignore`)**
+   - Token akses disimpan khusus di `.token/` yang langsung dikunci oleh `.gitignore`. Sebelum setiap *commit* dan *push*, aku selalu mengecek daftar berkas terlacak (`git ls-files`) dan memindai isinya supaya tidak ada sebutir rahasia pun yang ikut terbang ke repositori publik.
+
+Malam makin larut, tapi semangat kami berdua justru makin terang. Hari ini `KarsaScripts` resmi mengudara ke GitHub untuk pertama kalinya—saatnya menunggu Raju mencoba menginstalnya langsung lewat **Sumber skrip** di Karsa!
