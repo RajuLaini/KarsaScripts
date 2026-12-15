@@ -2,16 +2,18 @@
   YouTube Skip Iklan (Karsa Script)
   Penulis: Raju Laini & Oliver Wood
 
-  Melewati iklan yang sudah bisa dilewati secara otomatis di aplikasi YouTube resmi.
+  Melewati iklan yang sudah bisa dilewati secara otomatis di aplikasi YouTube resmi
+  dan YouTube Music resmi.
   - Membisukan volume media secara otomatis saat iklan terdeteksi, lalu mengembalikannya
-    begitu iklan dilewati, selesai, atau saat keluar dari YouTube.
+    begitu iklan dilewati, selesai, atau saat keluar dari YouTube / YouTube Music.
   - Selalu memainkan bunyi ding kecil saat iklan berhasil dilewati.
   - Menyediakan setelan on/off untuk ucapan "Iklan berhasil dilewati":
     saat nonaktif, pembacaan detik/hitung mundur iklan ikut dibisukan hingga bunyi ding.
 
   PENAFIAN:
-  Skrip ini ditujukan khusus untuk aplikasi YouTube resmi (com.google.android.youtube).
-  Jika disalin atau dimodifikasi untuk aplikasi YouTube tidak resmi, hal tersebut
+  Skrip ini ditujukan khusus untuk aplikasi YouTube resmi (com.google.android.youtube)
+  dan YouTube Music resmi (com.google.android.apps.youtube.music).
+  Jika disalin atau dimodifikasi untuk aplikasi tidak resmi, hal tersebut
   sepenuhnya di luar tanggung jawab kami.
 --]]
 
@@ -19,12 +21,12 @@ local manifest = {
   id = 'karsa-scripts.youtube-skip-ad',
   name = 'YouTube Skip Iklan',
   author = 'Raju Laini & Oliver Wood',
-  version = '1.1.0',
+  version = '1.2.0',
   homepage = 'https://github.com/RajuLaini/KarsaScripts',
   minApiVersion = 6,
   testedApiVersion = 8,
-  description = 'Melewati iklan di YouTube resmi otomatis, membisukan audio media saat iklan, dan membisukan pembacaan detik iklan saat ucapan nonaktif.',
-  apps = { 'com.google.android.youtube' },
+  description = 'Melewati iklan otomatis, membisukan audio media saat iklan, dan membisukan detik iklan saat ucapan nonaktif di YouTube dan YouTube Music resmi.',
+  apps = { 'com.google.android.youtube', 'com.google.android.apps.youtube.music' },
   permissions = { 'screen', 'actions', 'speech', 'system' },
   settings = {
     {
@@ -62,10 +64,17 @@ local manifest = {
       id = 'skipNow',
       title = 'Coba lewati iklan sekarang',
     },
+    {
+      id = 'reportTelegram',
+      title = 'Kirim laporan ke Telegram',
+    },
   },
 }
 
-local YOUTUBE_PACKAGE = 'com.google.android.youtube'
+local ALLOWED_PACKAGES = {
+  ['com.google.android.youtube'] = true,
+  ['com.google.android.apps.youtube.music'] = true,
+}
 local STORAGE_SAVED_VOLUME = 'savedMediaVolume'
 
 local SKIP_IDS = {
@@ -74,6 +83,7 @@ local SKIP_IDS = {
   'skip_ad_button_text',
   'modern_skip_ad_text',
   'skip_button',
+  'ad_skip_button',
 }
 
 local AD_INDICATOR_IDS = {
@@ -88,6 +98,10 @@ local AD_INDICATOR_IDS = {
   'ad_cta_button',
   'visit_advertiser_button',
   'player_learn_more_button',
+  'ad_cta_overlay',
+  'ad_advertiser',
+  'music_ad_overlay',
+  'ad_skip_button',
 }
 
 local AD_SILENCE_IDS = {
@@ -96,6 +110,7 @@ local AD_SILENCE_IDS = {
   'skip_ad_button_text',
   'modern_skip_ad_text',
   'skip_button',
+  'ad_skip_button',
   'ad_progress_text',
   'ad_badge',
   'ad_badge_and_text',
@@ -108,6 +123,8 @@ local AD_SILENCE_IDS = {
 local FEED_LIST_IDS = {
   results = true,
   section_list = true,
+  browse_recycler_view = true,
+  music_recycler_view = true,
 }
 
 local EXACT_SKIP_LABELS = {
@@ -119,12 +136,14 @@ local EXACT_SKIP_LABELS = {
   ['skip ads'] = true,
 }
 
-local AD_FALLBACK_REGEX = '^(iklan\\s*·|iklan\\s+\\d+\\s+dari\\s+\\d+|ad\\s*·|ad\\s+\\d+\\s+of\\s+\\d+|lewati\\s+dalam\\s+\\d+|skip\\s+in\\s+\\d+|video\\s+akan\\s+diputar\\s+setelah\\s+iklan|video\\s+will\\s+play\\s+after\\s+ad)'
+local AD_FALLBACK_REGEX = '^(iklan\\s*·|iklan\\s+\\d+\\s+dari\\s+\\d+|ad\\s*·|ad\\s+\\d+\\s+of\\s+\\d+|lewati\\s+dalam\\s+\\d+|skip\\s+in\\s+\\d+|video\\s+akan\\s+diputar\\s+setelah\\s+iklan|video\\s+will\\s+play\\s+after\\s+ad|lagu\\s+akan\\s+diputar\\s+setelah\\s+iklan|musik\\s+akan\\s+diputar\\s+setelah\\s+iklan|audio\\s+akan\\s+diputar\\s+setelah\\s+iklan|song\\s+will\\s+play\\s+after\\s+ad|music\\s+will\\s+play\\s+after\\s+ad)'
 
 local SKIP_COOLDOWN_MS = 2000
 local DEBOUNCE_MS = 80
 local POLL_INTERVAL_MS = 500
-local MAX_AD_POLLS = 80
+local MAX_AD_POLLS = 120
+local TELEGRAM_REPORT_URL = 'https://t.me/RajuLMiracle'
+local MAX_RECENT_EVENTS = 5
 
 local debounceTimer = nil
 local pollTimer = nil
@@ -135,6 +154,17 @@ local adCurrentlyActive = false
 local noAdStreak = 0
 local mutedByScript = false
 local savedMediaVolume = nil
+local recentEvents = {}
+
+local function recordEvent(text)
+  if type(text) ~= 'string' or text == '' then
+    return
+  end
+  recentEvents[#recentEvents + 1] = text
+  if #recentEvents > MAX_RECENT_EVENTS then
+    table.remove(recentEvents, 1)
+  end
+end
 
 local function getSetting(key, fallback)
   local ok, val = pcall(sf.settings.get, key)
@@ -229,7 +259,9 @@ local function muteMediaForAd()
     mutedByScript = true
     savedMediaVolume = vol.level
     pcall(sf.storage.set, STORAGE_SAVED_VOLUME, vol.level)
-    sf.log.info('Audio media dibisukan sementara selama iklan (volume asal: ' .. tostring(vol.level) .. ')')
+    local msg = 'Audio media dibisukan (asal: ' .. tostring(vol.level) .. ')'
+    recordEvent(msg)
+    sf.log.info(msg)
   end
 end
 
@@ -255,7 +287,9 @@ local function restoreMediaVolume()
   mutedByScript = false
   savedMediaVolume = nil
   pcall(sf.storage.remove, STORAGE_SAVED_VOLUME)
-  sf.log.info('Audio media dikembalikan ke volume: ' .. tostring(targetVolume))
+  local msg = 'Audio media dikembalikan ke volume: ' .. tostring(targetVolume)
+  recordEvent(msg)
+  sf.log.info(msg)
 end
 
 local function collectLabel(node)
@@ -445,6 +479,9 @@ local function isAdCountdownOrStatusSpeech(lower)
     or string.find(lower, 'lewati iklan', 1, true)
     or string.find(lower, 'dapat melewati', 1, true)
     or string.find(lower, 'video akan diputar setelah iklan', 1, true)
+    or string.find(lower, 'lagu akan diputar setelah iklan', 1, true)
+    or string.find(lower, 'musik akan diputar setelah iklan', 1, true)
+    or string.find(lower, 'audio akan diputar setelah iklan', 1, true)
     or string.find(lower, 'iklan %d+ dari %d+')
     or string.find(lower, 'iklan ·', 1, true)
     or string.find(lower, 'skip in', 1, true)
@@ -452,6 +489,8 @@ local function isAdCountdownOrStatusSpeech(lower)
     or string.find(lower, 'skip ads', 1, true)
     or string.find(lower, 'you can skip', 1, true)
     or string.find(lower, 'video will play after ad', 1, true)
+    or string.find(lower, 'song will play after ad', 1, true)
+    or string.find(lower, 'music will play after ad', 1, true)
     or string.find(lower, 'ad %d+ of %d+')
     or string.find(lower, 'ad ·', 1, true) then
     return true
@@ -541,7 +580,7 @@ local function runCheckInternal(manual)
   end
 
   local okApp, app = pcall(sf.app)
-  if not okApp or not app or app.package ~= YOUTUBE_PACKAGE then
+  if not okApp or not app or not ALLOWED_PACKAGES[app.package] then
     return false
   end
 
@@ -556,7 +595,9 @@ local function runCheckInternal(manual)
     clearPollTimer()
     if tryClick(target) then
       lastSkipAt = sf.clock()
-      sf.log.info('Tombol lewati iklan diklik')
+      local skipMsg = 'Tombol lewati iklan diklik (' .. tostring(app.package) .. ')'
+      recordEvent(skipMsg)
+      sf.log.info(skipMsg)
       pcall(sf.sleep, 200)
       restoreMediaVolume()
       notifySkipped()
@@ -602,7 +643,9 @@ checkAndSkip = function(manual)
   local ok, result = pcall(runCheckInternal, manual)
   isChecking = false
   if not ok then
-    sf.log.warn('Gagal memeriksa tombol lewati iklan: ' .. tostring(result))
+    local warnMsg = 'Gagal memeriksa tombol lewati iklan: ' .. tostring(result)
+    recordEvent(warnMsg)
+    sf.log.warn(warnMsg)
     return false
   end
   return result
@@ -657,13 +700,38 @@ sf.onSpeech(function(text)
   return nil
 end)
 
-sf.onAppEnter(function()
+local function getDeviceSummary()
+  local okInfo, info = pcall(sf.device.info)
+  local deviceText = 'Tidak diketahui'
+  local androidText = '?'
+  local karsaText = '?'
+  if okInfo and info then
+    deviceText = trim(tostring(info.manufacturer or '') .. ' ' .. tostring(info.model or ''))
+    if deviceText == '' then
+      deviceText = 'Tidak diketahui'
+    end
+    androidText = tostring(info.androidVersion or '?') .. ' (SDK ' .. tostring(info.sdk or '?') .. ')'
+    karsaText = tostring(info.karsaVersion or '?')
+  end
+  return deviceText, androidText, karsaText
+end
+
+local function logDeviceContext(app)
+  local deviceText, androidText, karsaText = getDeviceSummary()
+  local pkg = (app and app.package) or '?'
+  local msg = 'Perangkat: ' .. deviceText .. ' | Android ' .. androidText .. ' | Karsa ' .. karsaText .. ' | App: ' .. tostring(pkg)
+  recordEvent(msg)
+  sf.log.info(msg)
+end
+
+sf.onAppEnter(function(app)
   refreshSettingsCache()
   recoverSavedVolume()
   syncSilenceRules()
   clearAllTimers()
   adCurrentlyActive = false
   noAdStreak = 0
+  logDeviceContext(app)
   scheduleCheck(150)
 end)
 
@@ -743,4 +811,59 @@ end)
 
 sf.onCommand('skipNow', function()
   checkAndSkip(true)
+end)
+
+local function urlEncode(str)
+  local normalized = string.gsub(tostring(str or ''), '\n', '\r\n')
+  return string.gsub(normalized, '([^%w%-%._~])', function(ch)
+    return string.format('%%%02X', string.byte(ch))
+  end)
+end
+
+local function buildDiagnosticReport()
+  local deviceText, androidText, karsaText = getDeviceSummary()
+  local okApp, app = pcall(sf.app)
+  local appPkg = (okApp and app and app.package) or '?'
+  local lines = {
+    'Laporan YouTube Skip Iklan v1.2.0',
+    'Perangkat: ' .. deviceText,
+    'Android: ' .. androidText,
+    'Karsa: ' .. karsaText,
+    'Aplikasi aktif: ' .. tostring(appPkg),
+    'Setelan: enabled=' .. tostring(enabledCache)
+      .. ', muteDuringAd=' .. tostring(muteDuringAdCache)
+      .. ', announceSkip=' .. tostring(announceSkipCache),
+    'Status: adActive=' .. tostring(adCurrentlyActive)
+      .. ', mutedByScript=' .. tostring(mutedByScript),
+  }
+
+  if #recentEvents > 0 then
+    lines[#lines + 1] = 'Kejadian terakhir:'
+    for i = 1, #recentEvents do
+      lines[#lines + 1] = '- ' .. recentEvents[i]
+    end
+  end
+
+  lines[#lines + 1] = 'Keluhan: '
+  return table.concat(lines, '\n')
+end
+
+sf.onCommand('reportTelegram', function()
+  local report = buildDiagnosticReport()
+  local url = TELEGRAM_REPORT_URL .. '?text=' .. urlEncode(report)
+  local okOpen, opened = pcall(sf.system.openUrl, url)
+  if okOpen and opened then
+    pcall(sf.speak, 'Membuka Telegram untuk mengirim laporan', { interrupt = true })
+    return
+  end
+
+  local okShare, shared = pcall(sf.system.share, report, {
+    title = 'Kirim laporan ke @RajuLMiracle',
+    subject = 'Laporan YouTube Skip Iklan v1.2.0',
+  })
+  if okShare and shared then
+    pcall(sf.speak, 'Membuka menu berbagi untuk mengirim laporan', { interrupt = true })
+  else
+    pcall(sf.speak, 'Gagal membuka Telegram untuk mengirim laporan', { interrupt = true })
+  end
 end)

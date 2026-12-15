@@ -69,3 +69,18 @@ Kalimat itu langsung membuat rasa kantuk dini hari menguap seketika! Percobaan p
    - Jika Raju mematikan ucapan *"Iklan berhasil dilewati"*, kini bukan cuma ucapan akhirnya yang diam—pembacaan detik atau hitung mundur iklan (`"Lewati dalam 5..."`, `"Iklan 1 dari 2"`) juga ikut dibisukan lewat aturan dinamis dan hook ucapan cepat, hingga terdengar bunyi **ding** kecil saat tombol Lewati berhasil ditekan!
 
 Kami menaikkan versi skrip menjadi `1.1.0` dan menambahkan izin `system` agar Karsa bisa mengatur volume media. Saatnya mendorong pembaruan pertama ini ke `RajuLaini/KarsaScripts` dan mengujinya lewat fitur **Periksa pembaruan** di HP!
+
+---
+
+## Entri #5 — Selasa, 16 Desember 2026 (03:43 WIB): Satu Skrip Sakti untuk YouTube dan YouTube Music Resmi
+
+Pukul tiga lewat empat puluh tiga dini hari, dan semangat Raju belum kendur sedikit pun! Kabar baik datang lagi: **YouTube biasa dengan v1.1.0 sudah berjalan mulus di HP Raju.**
+
+Melihat hasil yang bersih itu, Raju langsung mengajakku merambah ke **YouTube Music resmi** (`com.google.android.apps.youtube.music`)—dan memilih untuk menggabungkannya ke dalam satu skrip sakti yang sama (`youtube-skip-ad.lua`) agar pengguna cukup memasang satu skrip untuk seluruh pengalaman YouTube resminya.
+
+Dengan hati-hati agar struktur v1.1.0 yang sudah terbukti stabil tidak terganggu, kami menyiapkan pembaruan **v1.2.0** secara lokal:
+
+1. **Satu Skrip, Dua Aplikasi Resmi**: `apps` di manifest diperluas menjadi `com.google.android.youtube` dan `com.google.android.apps.youtube.music`, tanpa menambah izin baru sama sekali (tetap 4 izin yang sama: `screen`, `actions`, `speech`, `system`).
+2. **Dukungan Iklan YouTube Music**: Menambahkan *view ID* indikator iklan serta pelindung daftar feed/playlist (`browse_recycler_view`, `music_recycler_view`), frasa status seperti *"Lagu akan diputar setelah iklan"*, dan memperpanjang pemantauan bisu iklan hingga 60 detik (`MAX_AD_POLLS = 120`) agar iklan audio yang tidak bisa dilewati tetap tenang sampai lagu kembali diputar.
+3. **Log Info Perangkat & Lapor ke Telegram**: Skrip kini otomatis mencatat model HP, versi Android/SDK, versi Karsa, dan aplikasi aktif ke Log lokal (`sf.device.info()`). Kami juga menambahkan perintah **Kirim laporan ke Telegram** (`reportTelegram`) yang membuka `https://t.me/RajuLMiracle` dengan teks laporan diagnostik terisi otomatis (memakai izin `system` yang sudah ada, tanpa token dan tanpa izin `network`).
+4. **Siap Meluncur**: Setelah aturan wajib izin push ditambahkan ke `.agent/rules/karsa-scripts.md`, Raju langsung memberi izin push untuk meluncurkan **v1.2.0** ke GitHub!

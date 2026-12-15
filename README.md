@@ -35,14 +35,15 @@ Dengan cara ini, Kamu tidak perlu copy-paste file ke HP lagi dan bisa menerima p
 
 ## Daftar Skrip
 
-### 1. YouTube Skip Iklan (`youtube-skip-ad.lua`) — v1.1.0
+### 1. YouTube Skip Iklan (`youtube-skip-ad.lua`) — v1.2.0
 
-Skrip untuk melewati iklan yang sudah bisa dilewati secara otomatis di aplikasi **YouTube resmi** (`com.google.android.youtube`).
+Skrip untuk melewati iklan yang sudah bisa dilewati secara otomatis sekaligus membisukan iklan di aplikasi **YouTube resmi** (`com.google.android.youtube`) dan **YouTube Music resmi** (`com.google.android.apps.youtube.music`).
 
 #### Fitur Utama
-- **Deteksi Berbasis Pohon Aksesibilitas**: Mencari tombol Lewati lewat *view ID* YouTube (`skip_ad_button`, `skip_ad_button_container`, `skip_ad_button_text`, `modern_skip_ad_text`, `skip_button`) serta teks cadangan (`Lewati`, `Lewati iklan`, `Skip`, `Skip ad`), bukan lewat koordinat layar sehingga aman di mode potret maupun lanskap.
-- **Anti Salah Klik**: Menahan klik saat tombol masih berupa hitung mundur (mengandung angka atau kata seperti `detik`/`dalam`/`second`) dan mengabaikan elemen di dalam daftar feed (`results` / `section_list`).
-- **Bisukan Audio Media Saat Iklan** (`muteDuringAd`, default aktif): Otomatis membisukan volume media saat iklan terdeteksi, lalu mengembalikannya setelah iklan berhasil dilewati, selesai, atau saat keluar dari YouTube (menghormati perubahan volume manual oleh pengguna).
+- **Satu Skrip untuk YouTube & YouTube Music Resmi**: Mendukung pemutar YouTube biasa maupun YouTube Music secara seragam tanpa izin tambahan baru (pembaruan mulus dari v1.1.0).
+- **Deteksi Berbasis Pohon Aksesibilitas**: Mencari tombol Lewati lewat *view ID* (`skip_ad_button`, `skip_ad_button_container`, `skip_ad_button_text`, `modern_skip_ad_text`, `skip_button`, `ad_skip_button`) serta teks cadangan (`Lewati`, `Lewati iklan`, `Skip`, `Skip ad`), bukan lewat koordinat layar sehingga aman di mode potret maupun lanskap.
+- **Anti Salah Klik**: Menahan klik saat tombol masih berupa hitung mundur (mengandung angka atau kata seperti `detik`/`dalam`/`second`) dan mengabaikan elemen di dalam daftar feed/playlist (`results`, `section_list`, `browse_recycler_view`, `music_recycler_view`).
+- **Bisukan Audio Media Saat Iklan** (`muteDuringAd`, default aktif): Otomatis membisukan volume media saat iklan terdeteksi—termasuk iklan audio YouTube Music yang tidak bisa dilewati hingga durasi 60 detik—lalu mengembalikannya setelah iklan berhasil dilewati, selesai, atau saat keluar dari aplikasi (menghormati perubahan volume manual oleh pengguna).
 - **Umpan Balik Audio & Pembisuan Detik Iklan**:
   - Selalu memainkan bunyi **ding** kecil (`sf.playTone`) ketika iklan berhasil dilewati.
   - **Setelan ucapan (ON / OFF)**:
@@ -52,9 +53,10 @@ Skrip untuk melewati iklan yang sudah bisa dilewati secara otomatis di aplikasi 
   - `Aktifkan atau matikan ucapan lewati iklan` (`toggleAnnounce`)
   - `Aktifkan atau matikan bisukan audio saat iklan` (`toggleMuteAd`)
   - `Coba lewati iklan sekarang` (`skipNow`)
+  - `Kirim laporan ke Telegram` (`reportTelegram`) — membuka Telegram ke `@RajuLMiracle` (`https://t.me/RajuLMiracle`) dengan teks laporan berisi merek/model HP, versi Android/Karsa, setelan aktif, dan kejadian terakhir (dengan cadangan menu Bagikan bila Telegram tidak membuka tautan).
 
 #### Izin yang Digunakan
-- `screen` — Membaca pohon tampilan YouTube resmi untuk menemukan tombol Lewati dan mendeteksi iklan aktif.
+- `screen` — Membaca pohon tampilan YouTube dan YouTube Music resmi untuk menemukan tombol Lewati dan mendeteksi iklan aktif.
 - `actions` — Menekan tombol Lewati.
 - `speech` — Mengucapkan konfirmasi serta membisukan pembacaan detik iklan saat opsi ucapan nonaktif.
 - `system` — Membisukan dan mengembalikan volume media secara otomatis selama iklan berlangsung.
@@ -71,11 +73,11 @@ Skrip untuk melewati iklan yang sudah bisa dilewati secara otomatis di aplikasi 
 
 ### Tips Debugging Bila Tombol Tidak Terdeteksi
 YouTube sesekali memperbarui tata letak atau *view ID* tombolnya. Jika suatu saat tombol Lewati tidak terklik otomatis:
-1. Aktifkan atau pasang perintah **Salin hierarki layar** (*Copy screen tree*) dan **Salin detail item** (*Copy item details*) di **Perintah** > **Setelan developer** pada Karsa.
-2. Saat tombol Lewati muncul di YouTube, jalankan perintah tersebut lalu lihat hasilnya, atau cek **Setelan Karsa** > **Skrip** > **YouTube Skip Iklan** > **Log**.
+1. Pasang perintah **Kirim laporan ke Telegram** di **Perintah** > **Skrip** (atau menu Karsa), lalu jalankan perintah tersebut **saat berada di dalam YouTube atau YouTube Music** agar Telegram (`https://t.me/RajuLMiracle`) terbuka dengan detail HP, versi Android/Karsa, dan catatan kejadian terbaru.
+2. Untuk melihat struktur tombol, aktifkan perintah **Salin hierarki layar** (*Copy screen tree*) dan **Salin detail item** (*Copy item details*) di **Perintah** > **Setelan developer** pada Karsa, atau cek **Setelan Karsa** > **Skrip** > **YouTube Skip Iklan** > **Log**.
 
 ---
 
 ## Kebijakan & Penafian YouTube Resmi
 
-Skrip YouTube di repositori ini **ditujukan khusus untuk aplikasi YouTube resmi** (`com.google.android.youtube`). Jika skrip ini disalin atau dimodifikasi oleh pihak lain agar berjalan di aplikasi YouTube tidak resmi, hal tersebut sepenuhnya di luar tanggung jawab Raju Laini dan Oliver Wood.
+Skrip YouTube di repositori ini **ditujukan khusus untuk aplikasi YouTube resmi** (`com.google.android.youtube`) dan **YouTube Music resmi** (`com.google.android.apps.youtube.music`). Jika skrip ini disalin atau dimodifikasi oleh pihak lain agar berjalan di aplikasi tidak resmi, hal tersebut sepenuhnya di luar tanggung jawab Raju Laini dan Oliver Wood.
