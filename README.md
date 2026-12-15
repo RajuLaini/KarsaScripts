@@ -14,7 +14,7 @@ Dengan cara ini, Kamu tidak perlu copy-paste file ke HP lagi dan bisa menerima p
 2. Masukkan alamat repositori publik berikut:
    `github.com/RajuLaini/KarsaScripts`
 3. Pilih sumber tersebut, pilih `youtube-skip-ad.lua` (**YouTube Skip Iklan**), lalu pilih **Pasang** (*Install*).
-4. Untuk memeriksa pembaruan kapan saja tanpa menunggu jadwal harian otomatis, buka **Skrip** > **Periksa pembaruan**.
+4. Untuk memeriksa pembaruan kapan saja tanpa menunggu jadwal harian otomatis, buka **Skrip** > **Periksa pembaruan**. *(Catatan: jika versi baru menambah izin baru seperti izin `system` pada v1.1.0, Karsa akan menampilkannya di bagian **Pembaruan** untuk persetujuan satu kali.)*
 
 ---
 
@@ -35,26 +35,29 @@ Dengan cara ini, Kamu tidak perlu copy-paste file ke HP lagi dan bisa menerima p
 
 ## Daftar Skrip
 
-### 1. YouTube Skip Iklan (`youtube-skip-ad.lua`)
+### 1. YouTube Skip Iklan (`youtube-skip-ad.lua`) — v1.1.0
 
 Skrip untuk melewati iklan yang sudah bisa dilewati secara otomatis di aplikasi **YouTube resmi** (`com.google.android.youtube`).
 
 #### Fitur Utama
 - **Deteksi Berbasis Pohon Aksesibilitas**: Mencari tombol Lewati lewat *view ID* YouTube (`skip_ad_button`, `skip_ad_button_container`, `skip_ad_button_text`, `modern_skip_ad_text`, `skip_button`) serta teks cadangan (`Lewati`, `Lewati iklan`, `Skip`, `Skip ad`), bukan lewat koordinat layar sehingga aman di mode potret maupun lanskap.
 - **Anti Salah Klik**: Menahan klik saat tombol masih berupa hitung mundur (mengandung angka atau kata seperti `detik`/`dalam`/`second`) dan mengabaikan elemen di dalam daftar feed (`results` / `section_list`).
-- **Umpan Balik Audio & Ucapan yang Bisa Diatur**:
+- **Bisukan Audio Media Saat Iklan** (`muteDuringAd`, default aktif): Otomatis membisukan volume media saat iklan terdeteksi, lalu mengembalikannya setelah iklan berhasil dilewati, selesai, atau saat keluar dari YouTube (menghormati perubahan volume manual oleh pengguna).
+- **Umpan Balik Audio & Pembisuan Detik Iklan**:
   - Selalu memainkan bunyi **ding** kecil (`sf.playTone`) ketika iklan berhasil dilewati.
   - **Setelan ucapan (ON / OFF)**:
     - Saat **aktif (default)**: memainkan bunyi ding lalu mengucapkan `"Iklan berhasil dilewati"`.
-    - Saat **nonaktif**: hanya memainkan bunyi ding kecil tanpa mengucapkan apa-apa.
+    - Saat **nonaktif**: pembacaan detik/hitung mundur iklan oleh pembaca layar ikut dibisukan selama iklan berlangsung, hingga terdengar bunyi ding kecil saat iklan berhasil dilewati.
 - **Perintah Tambahan (dapat dipasang ke gestur/menu Karsa)**:
   - `Aktifkan atau matikan ucapan lewati iklan` (`toggleAnnounce`)
+  - `Aktifkan atau matikan bisukan audio saat iklan` (`toggleMuteAd`)
   - `Coba lewati iklan sekarang` (`skipNow`)
 
 #### Izin yang Digunakan
-- `screen` — Membaca pohon tampilan YouTube resmi untuk menemukan tombol Lewati.
+- `screen` — Membaca pohon tampilan YouTube resmi untuk menemukan tombol Lewati dan mendeteksi iklan aktif.
 - `actions` — Menekan tombol Lewati.
-- `speech` — Mengucapkan konfirmasi saat opsi ucapan aktif.
+- `speech` — Mengucapkan konfirmasi serta membisukan pembacaan detik iklan saat opsi ucapan nonaktif.
+- `system` — Membisukan dan mengembalikan volume media secara otomatis selama iklan berlangsung.
 
 ---
 

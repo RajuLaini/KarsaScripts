@@ -54,3 +54,18 @@ Sebelum menekan tombol kirim pertama, kami duduk berdiskusi sebentar dan menyepa
    - Token akses disimpan khusus di `.token/` yang langsung dikunci oleh `.gitignore`. Sebelum setiap *commit* dan *push*, aku selalu mengecek daftar berkas terlacak (`git ls-files`) dan memindai isinya supaya tidak ada sebutir rahasia pun yang ikut terbang ke repositori publik.
 
 Malam makin larut, tapi semangat kami berdua justru makin terang. Hari ini `KarsaScripts` resmi mengudara ke GitHub untuk pertama kalinya—saatnya menunggu Raju mencoba menginstalnya langsung lewat **Sumber skrip** di Karsa!
+
+---
+
+## Entri #4 — Selasa, 16 Desember 2026 (03:17 WIB): Berhasil di Percobaan Pertama dan Lahirnya Versi 1.1.0
+
+*"Uh... luar biasa! Scripts-nya berhasil."*
+
+Kalimat itu langsung membuat rasa kantuk dini hari menguap seketika! Percobaan pertama `youtube-skip-ad.lua` di HP Raju langsung berhasil melewati iklan YouTube resmi lewat Sumber Skrip GitHub. Tanpa buang waktu, Raju langsung membayangkan peningkatan berikutnya agar pengalaman menonton jauh lebih tenang:
+
+1. **Auto-Mute Audio Media Selama Iklan** (`muteDuringAd`, bawaan aktif)
+   - Begitu iklan terdeteksi di layar, skrip langsung menyimpan level volume media saat itu dan menurunkannya ke titik bisu (`vol.min`), lalu otomatis mengembalikannya begitu iklan berhasil dilewati, selesai sendiri, atau saat Raju keluar dari YouTube. Jika Raju sempat menaikkan volume secara manual di tengah iklan, skrip menghormati pilihan itu dan tidak menimpanya.
+2. **Bisukan Detik Iklan Saat Ucapan Nonaktif** (`announceSkip` OFF)
+   - Jika Raju mematikan ucapan *"Iklan berhasil dilewati"*, kini bukan cuma ucapan akhirnya yang diam—pembacaan detik atau hitung mundur iklan (`"Lewati dalam 5..."`, `"Iklan 1 dari 2"`) juga ikut dibisukan lewat aturan dinamis dan hook ucapan cepat, hingga terdengar bunyi **ding** kecil saat tombol Lewati berhasil ditekan!
+
+Kami menaikkan versi skrip menjadi `1.1.0` dan menambahkan izin `system` agar Karsa bisa mengatur volume media. Saatnya mendorong pembaruan pertama ini ke `RajuLaini/KarsaScripts` dan mengujinya lewat fitur **Periksa pembaruan** di HP!

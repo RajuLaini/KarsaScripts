@@ -3,8 +3,11 @@
   Penulis: Raju Laini & Oliver Wood
 
   Melewati iklan yang sudah bisa dilewati secara otomatis di aplikasi YouTube resmi.
+  - Membisukan volume media secara otomatis saat iklan terdeteksi, lalu mengembalikannya
+    begitu iklan dilewati, selesai, atau saat keluar dari YouTube.
   - Selalu memainkan bunyi ding kecil saat iklan berhasil dilewati.
-  - Menyediakan setelan on/off untuk ucapan "Iklan berhasil dilewati".
+  - Menyediakan setelan on/off untuk ucapan "Iklan berhasil dilewati":
+    saat nonaktif, pembacaan detik/hitung mundur iklan ikut dibisukan hingga bunyi ding.
 
   PENAFIAN:
   Skrip ini ditujukan khusus untuk aplikasi YouTube resmi (com.google.android.youtube).
@@ -16,13 +19,13 @@ local manifest = {
   id = 'karsa-scripts.youtube-skip-ad',
   name = 'YouTube Skip Iklan',
   author = 'Raju Laini & Oliver Wood',
-  version = '1.0.0',
+  version = '1.1.0',
   homepage = 'https://github.com/RajuLaini/KarsaScripts',
   minApiVersion = 6,
   testedApiVersion = 8,
-  description = 'Melewati iklan di aplikasi YouTube resmi secara otomatis dengan bunyi ding kecil dan ucapan opsional.',
+  description = 'Melewati iklan di YouTube resmi otomatis, membisukan audio media saat iklan, dan membisukan pembacaan detik iklan saat ucapan nonaktif.',
   apps = { 'com.google.android.youtube' },
-  permissions = { 'screen', 'actions', 'speech' },
+  permissions = { 'screen', 'actions', 'speech', 'system' },
   settings = {
     {
       key = 'enabled',
@@ -32,10 +35,17 @@ local manifest = {
       default = true,
     },
     {
+      key = 'muteDuringAd',
+      type = 'switch',
+      title = 'Bisukan audio saat iklan',
+      summary = 'Otomatis membisukan volume media saat iklan terdeteksi, lalu mengembalikannya setelah iklan selesai atau dilewati',
+      default = true,
+    },
+    {
       key = 'announceSkip',
       type = 'switch',
       title = 'Ucapkan saat iklan dilewati',
-      summary = 'Aktif: bunyi ding lalu ucapkan "Iklan berhasil dilewati". Nonaktif: hanya bunyi ding kecil.',
+      summary = 'Aktif: bunyi ding lalu ucapkan "Iklan berhasil dilewati". Nonaktif: detik iklan tidak dibacakan, hanya bunyi ding kecil saat iklan dilewati.',
       default = true,
     },
   },
@@ -45,6 +55,10 @@ local manifest = {
       title = 'Aktifkan atau matikan ucapan lewati iklan',
     },
     {
+      id = 'toggleMuteAd',
+      title = 'Aktifkan atau matikan bisukan audio saat iklan',
+    },
+    {
       id = 'skipNow',
       title = 'Coba lewati iklan sekarang',
     },
@@ -52,6 +66,7 @@ local manifest = {
 }
 
 local YOUTUBE_PACKAGE = 'com.google.android.youtube'
+local STORAGE_SAVED_VOLUME = 'savedMediaVolume'
 
 local SKIP_IDS = {
   'skip_ad_button',
@@ -64,8 +79,30 @@ local SKIP_IDS = {
 local AD_INDICATOR_IDS = {
   'ad_progress_text',
   'ad_badge',
+  'ad_badge_and_text',
   'ad_countdown',
   'modern_ad_countdown',
+  'ad_countdown_text',
+  'ad_overlay',
+  'ad_info_button',
+  'ad_cta_button',
+  'visit_advertiser_button',
+  'player_learn_more_button',
+}
+
+local AD_SILENCE_IDS = {
+  'skip_ad_button',
+  'skip_ad_button_container',
+  'skip_ad_button_text',
+  'modern_skip_ad_text',
+  'skip_button',
+  'ad_progress_text',
+  'ad_badge',
+  'ad_badge_and_text',
+  'ad_countdown',
+  'modern_ad_countdown',
+  'ad_countdown_text',
+  'ad_overlay',
 }
 
 local FEED_LIST_IDS = {
@@ -82,16 +119,40 @@ local EXACT_SKIP_LABELS = {
   ['skip ads'] = true,
 }
 
-local SKIP_COOLDOWN_MS = 2500
-local DEBOUNCE_MS = 150
-local POLL_INTERVAL_MS = 700
-local MAX_AD_POLLS = 25
+local AD_FALLBACK_REGEX = '^(iklan\\s*·|iklan\\s+\\d+\\s+dari\\s+\\d+|ad\\s*·|ad\\s+\\d+\\s+of\\s+\\d+|lewati\\s+dalam\\s+\\d+|skip\\s+in\\s+\\d+|video\\s+akan\\s+diputar\\s+setelah\\s+iklan|video\\s+will\\s+play\\s+after\\s+ad)'
+
+local SKIP_COOLDOWN_MS = 2000
+local DEBOUNCE_MS = 80
+local POLL_INTERVAL_MS = 500
+local MAX_AD_POLLS = 80
 
 local debounceTimer = nil
 local pollTimer = nil
 local pollCount = 0
 local lastSkipAt = 0
 local isChecking = false
+local adCurrentlyActive = false
+local noAdStreak = 0
+local mutedByScript = false
+local savedMediaVolume = nil
+
+local function getSetting(key, fallback)
+  local ok, val = pcall(sf.settings.get, key)
+  if ok and val ~= nil then
+    return val
+  end
+  return fallback
+end
+
+local enabledCache = getSetting('enabled', true)
+local muteDuringAdCache = getSetting('muteDuringAd', true)
+local announceSkipCache = getSetting('announceSkip', true)
+
+local function refreshSettingsCache()
+  enabledCache = getSetting('enabled', true)
+  muteDuringAdCache = getSetting('muteDuringAd', true)
+  announceSkipCache = getSetting('announceSkip', true)
+end
 
 local function shortId(item)
   if not item or not item.id then
@@ -129,12 +190,72 @@ local function cleanLower(text)
   return string.lower(result)
 end
 
-local function getSetting(key, fallback)
-  local ok, val = pcall(sf.settings.get, key)
-  if ok and val ~= nil then
-    return val
+local function syncSilenceRules()
+  pcall(sf.rules.clear)
+  if enabledCache and not announceSkipCache then
+    for i = 1, #AD_SILENCE_IDS do
+      pcall(sf.rules.add, { id = AD_SILENCE_IDS[i], silence = 'all' })
+    end
   end
-  return fallback
+end
+
+local function recoverSavedVolume()
+  local okStore, stored = pcall(sf.storage.get, STORAGE_SAVED_VOLUME)
+  if not okStore or type(stored) ~= 'number' then
+    return
+  end
+  local okVol, vol = pcall(sf.device.volume, 'media')
+  if okVol and vol and vol.min ~= nil and vol.level ~= nil and (vol.level <= vol.min or vol.muted) then
+    mutedByScript = true
+    savedMediaVolume = stored
+  else
+    pcall(sf.storage.remove, STORAGE_SAVED_VOLUME)
+  end
+end
+
+local function muteMediaForAd()
+  if not muteDuringAdCache or mutedByScript then
+    return
+  end
+  local okVol, vol = pcall(sf.device.volume, 'media')
+  if not okVol or not vol or vol.level == nil or vol.min == nil then
+    return
+  end
+  if vol.level <= vol.min or vol.muted then
+    return
+  end
+  local okSet = pcall(sf.device.setVolume, 'media', vol.min)
+  if okSet then
+    mutedByScript = true
+    savedMediaVolume = vol.level
+    pcall(sf.storage.set, STORAGE_SAVED_VOLUME, vol.level)
+    sf.log.info('Audio media dibisukan sementara selama iklan (volume asal: ' .. tostring(vol.level) .. ')')
+  end
+end
+
+local function restoreMediaVolume()
+  if not mutedByScript or savedMediaVolume == nil then
+    mutedByScript = false
+    savedMediaVolume = nil
+    pcall(sf.storage.remove, STORAGE_SAVED_VOLUME)
+    return
+  end
+
+  local targetVolume = savedMediaVolume
+  local okVol, vol = pcall(sf.device.volume, 'media')
+  -- Hormati jika pengguna sempat menaikkan volume secara manual di tengah iklan.
+  if okVol and vol and vol.level ~= nil and vol.min ~= nil then
+    if vol.level <= vol.min or vol.muted then
+      pcall(sf.device.setVolume, 'media', targetVolume)
+    end
+  else
+    pcall(sf.device.setVolume, 'media', targetVolume)
+  end
+
+  mutedByScript = false
+  savedMediaVolume = nil
+  pcall(sf.storage.remove, STORAGE_SAVED_VOLUME)
+  sf.log.info('Audio media dikembalikan ke volume: ' .. tostring(targetVolume))
 end
 
 local function collectLabel(node)
@@ -264,7 +385,7 @@ local function findSkipCandidate()
     if ok and node then
       local target, reason = isReadySkipButton(node, true)
       if target then
-        return target, false
+        return target, true
       end
       if reason == 'countdown' or reason == 'not_ready' or reason == 'not_clickable' then
         sawAd = true
@@ -280,7 +401,7 @@ local function findSkipCandidate()
   if okText and textNode then
     local target = isReadySkipButton(textNode, false)
     if target then
-      return target, false
+      return target, true
     end
   end
 
@@ -294,7 +415,61 @@ local function findSkipCandidate()
     end
   end
 
+  if not sawAd then
+    local okFallback, adFallback = pcall(sf.screen.find, {
+      matches = AD_FALLBACK_REGEX,
+      visible = true,
+    })
+    if okFallback and adFallback and not isInsideFeedList(adFallback) then
+      sawAd = true
+    end
+  end
+
   return nil, sawAd
+end
+
+local function isOwnScriptSpeech(lower)
+  return string.find(lower, 'iklan berhasil dilewati', 1, true) ~= nil
+    or string.find(lower, 'ucapan lewati iklan', 1, true) ~= nil
+    or string.find(lower, 'bisukan audio saat iklan', 1, true) ~= nil
+    or string.find(lower, 'tombol lewati iklan', 1, true) ~= nil
+    or string.find(lower, 'gagal menekan tombol lewati iklan', 1, true) ~= nil
+end
+
+local function isAdCountdownOrStatusSpeech(lower)
+  if lower == '' then
+    return false
+  end
+
+  if string.find(lower, 'lewati dalam', 1, true)
+    or string.find(lower, 'lewati iklan', 1, true)
+    or string.find(lower, 'dapat melewati', 1, true)
+    or string.find(lower, 'video akan diputar setelah iklan', 1, true)
+    or string.find(lower, 'iklan %d+ dari %d+')
+    or string.find(lower, 'iklan ·', 1, true)
+    or string.find(lower, 'skip in', 1, true)
+    or string.find(lower, 'skip ad', 1, true)
+    or string.find(lower, 'skip ads', 1, true)
+    or string.find(lower, 'you can skip', 1, true)
+    or string.find(lower, 'video will play after ad', 1, true)
+    or string.find(lower, 'ad %d+ of %d+')
+    or string.find(lower, 'ad ·', 1, true) then
+    return true
+  end
+
+  local recentSkip = lastSkipAt > 0 and (sf.clock() - lastSkipAt) < 2500
+  if adCurrentlyActive or recentSkip then
+    if lower == 'lewati' or lower == 'skip' or lower == 'iklan' or lower == 'ad' then
+      return true
+    end
+    if string.match(lower, '^%d+$')
+      or string.match(lower, '^%d+%s*(detik|dtk|d|s|sec|secs|second|seconds)$')
+      or string.match(lower, '^%d+:%d%d$') then
+      return true
+    end
+  end
+
+  return false
 end
 
 local function clearDebounceTimer()
@@ -323,7 +498,7 @@ end
 
 local function notifySkipped()
   playDing()
-  if getSetting('announceSkip', true) then
+  if announceSkipCache then
     pcall(sf.sleep, 95)
     pcall(sf.speak, 'Iklan berhasil dilewati', { interrupt = true })
   end
@@ -357,8 +532,11 @@ local function schedulePoll()
 end
 
 local function runCheckInternal(manual)
-  if not manual and not getSetting('enabled', true) then
+  if not manual and not enabledCache then
     clearAllTimers()
+    adCurrentlyActive = false
+    noAdStreak = 0
+    restoreMediaVolume()
     return false
   end
 
@@ -373,10 +551,14 @@ local function runCheckInternal(manual)
 
   local target, adActive = findSkipCandidate()
   if target then
+    adCurrentlyActive = false
+    noAdStreak = 0
     clearPollTimer()
     if tryClick(target) then
       lastSkipAt = sf.clock()
       sf.log.info('Tombol lewati iklan diklik')
+      pcall(sf.sleep, 200)
+      restoreMediaVolume()
       notifySkipped()
       return true
     end
@@ -389,9 +571,24 @@ local function runCheckInternal(manual)
   if manual then
     pcall(sf.speak, 'Tombol lewati iklan tidak ditemukan', { interrupt = true })
   elseif adActive then
+    adCurrentlyActive = true
+    noAdStreak = 0
+    muteMediaForAd()
     schedulePoll()
   else
-    clearPollTimer()
+    if mutedByScript or adCurrentlyActive then
+      noAdStreak = noAdStreak + 1
+      if noAdStreak < 2 then
+        schedulePoll()
+      else
+        adCurrentlyActive = false
+        noAdStreak = 0
+        clearPollTimer()
+        restoreMediaVolume()
+      end
+    else
+      clearPollTimer()
+    end
   end
 
   return false
@@ -412,7 +609,7 @@ checkAndSkip = function(manual)
 end
 
 local function scheduleCheck(delayMs)
-  if not getSetting('enabled', true) then
+  if not enabledCache then
     return
   end
   clearDebounceTimer()
@@ -422,9 +619,52 @@ local function scheduleCheck(delayMs)
   end, delayMs or DEBOUNCE_MS)
 end
 
+recoverSavedVolume()
+syncSilenceRules()
+
+sf.onAnnouncement(function(_, text)
+  if not enabledCache then
+    return nil
+  end
+  local lower = cleanLower(text)
+  if isOwnScriptSpeech(lower) then
+    return nil
+  end
+  if isAdCountdownOrStatusSpeech(lower) then
+    if not isChecking then
+      sf.run(function()
+        checkAndSkip(false)
+      end)
+    end
+    if not announceSkipCache then
+      return false
+    end
+  end
+  return nil
+end)
+
+sf.onSpeech(function(text)
+  if not enabledCache or announceSkipCache then
+    return nil
+  end
+  local lower = cleanLower(text)
+  if isOwnScriptSpeech(lower) then
+    return nil
+  end
+  if isAdCountdownOrStatusSpeech(lower) then
+    return false
+  end
+  return nil
+end)
+
 sf.onAppEnter(function()
+  refreshSettingsCache()
+  recoverSavedVolume()
+  syncSilenceRules()
   clearAllTimers()
-  scheduleCheck(250)
+  adCurrentlyActive = false
+  noAdStreak = 0
+  scheduleCheck(150)
 end)
 
 sf.onWindowChange(function()
@@ -432,32 +672,71 @@ sf.onWindowChange(function()
 end)
 
 sf.onContentChange(function()
-  if getSetting('enabled', true) then
+  if enabledCache then
     scheduleCheck(DEBOUNCE_MS)
   end
 end)
 
 sf.onAppLeave(function()
   clearAllTimers()
+  adCurrentlyActive = false
+  noAdStreak = 0
+  restoreMediaVolume()
 end)
 
 sf.onSettingChange(function(key, value)
-  if key == 'enabled' and not value then
-    clearAllTimers()
+  refreshSettingsCache()
+  if key == 'enabled' then
+    syncSilenceRules()
+    if not value then
+      clearAllTimers()
+      adCurrentlyActive = false
+      noAdStreak = 0
+      restoreMediaVolume()
+    end
+  elseif key == 'muteDuringAd' then
+    if not value then
+      restoreMediaVolume()
+    elseif adCurrentlyActive then
+      muteMediaForAd()
+    end
+  elseif key == 'announceSkip' then
+    syncSilenceRules()
   end
 end)
 
 sf.onCommand('toggleAnnounce', function()
-  local current = getSetting('announceSkip', true)
-  local nextValue = not current
+  local nextValue = not announceSkipCache
   local ok = pcall(sf.settings.set, 'announceSkip', nextValue)
   if ok then
+    announceSkipCache = nextValue
+    syncSilenceRules()
     playDing()
     pcall(sf.sleep, 95)
     if nextValue then
       pcall(sf.speak, 'Ucapan lewati iklan aktif', { interrupt = true })
     else
-      pcall(sf.speak, 'Ucapan lewati iklan nonaktif, hanya bunyi ding', { interrupt = true })
+      pcall(sf.speak, 'Ucapan lewati iklan nonaktif, detik iklan dibisukan, hanya bunyi ding', { interrupt = true })
+    end
+  end
+end)
+
+sf.onCommand('toggleMuteAd', function()
+  local nextValue = not muteDuringAdCache
+  local ok = pcall(sf.settings.set, 'muteDuringAd', nextValue)
+  if ok then
+    muteDuringAdCache = nextValue
+    if not nextValue then
+      restoreMediaVolume()
+    elseif adCurrentlyActive then
+      muteMediaForAd()
+    end
+    playDing()
+    pcall(sf.sleep, 95)
+    if nextValue then
+      pcall(sf.speak, 'Bisukan audio saat iklan aktif', { interrupt = true })
+    else
+      pcall(sf.speak, 'Bisukan audio saat iklan nonaktif', { interrupt = true })
     end
   end
 end)
